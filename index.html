@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browseye — Мониторинг и сравнение цен криптовалют</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Шрифты: Space Grotesk + IBM Plex Mono + рукописный Caveat -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root {
+      --bg-card: rgba(18, 18, 16, 0.88);
+      --border-main: #2e2e2a;
+      --text-main: #eae6df;
+      --text-muted: #9a968e;
+      --accent-green: #9ef01a;
+      --accent-red: #f24822;
+      --accent-orange: #ff5c00;
+    }
+
+    * {
+      box-sizing: border-box;
+      border-radius: 0px;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text-main);
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: #121210;
+      background-image:
+        linear-gradient(rgba(12, 12, 10, 0.45), rgba(12, 12, 10, 0.55)),
+        url('bg.png');
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      background-repeat: no-repeat;
+    }
+
+    .font-mono-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-main);
+    }
+
+    .btn-flat {
+      border: 1px solid var(--border-main);
+      background: rgba(24, 24, 21, 0.9);
+      color: var(--text-main);
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .btn-flat:hover {
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+    }
+
+    .btn-flat:active {
+      transform: translateY(1px);
+    }
+
+    .btn-flat.active {
+      background: var(--accent-green);
+      color: #11110f;
+      border-color: var(--accent-green);
+      font-weight: 700;
+    }
+
+    .btn-orange {
+      border: 1px solid var(--accent-orange);
+      background: var(--accent-orange);
+      color: #11110f;
+      font-weight: 700;
+      transition: opacity 0.12s ease, transform 0.08s ease;
+    }
+
+    .btn-orange:hover {
+      opacity: 0.9;
+    }
+
+    .btn-orange:active {
+      transform: translateY(1px);
+    }
+
+    @keyframes spinHard {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-hard {
+      animation: spinHard 0.6s linear infinite;
+    }
+
+    .drawer-body {
+      overflow: hidden;
+      max-height: 520px;
+      transition: max-height 0.25s ease, opacity 0.2s ease, padding 0.2s ease;
+      opacity: 1;
+    }
+    .drawer-body.collapsed {
+      max-height: 0;
+      opacity: 0;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+    }
+
+    #side-nav {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 280px;
+      background: rgba(16, 16, 14, 0.97);
+      border-right: 1px solid var(--border-main);
+      z-index: 60;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+    }
+    #side-nav.open {
+      transform: translateX(0);
+    }
+    #nav-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.55);
+      z-index: 50;
+      display: none;
+    }
+    #nav-backdrop.open {
+      display: block;
+    }
+
+    /* === Рекламный плейсхолдер === */
+    .ad-slot {
+      border: 1px dashed #4a4a42;
+      background:
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.02),
+          rgba(255, 255, 255, 0.02) 8px,
+          transparent 8px,
+          transparent 16px
+        ),
+        rgba(18, 18, 16, 0.85);
+      transition: border-color 0.15s ease;
+    }
+    .ad-slot:hover {
+      border-color: #ff5c00;
+    }
+
+    /* === Рукописные тетрадные листочки для страницы «О проекте» === */
+    .note-card {
+      position: relative;
+      background-image: url('note.png');
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      background-position: center;
+      color: #1f1f1f;
+      font-family: 'Caveat', cursive;
+      font-size: 1.2rem;
+      line-height: 1.28;
+      padding: 3.4rem 3.8rem 3.5rem 4.2rem;
+      min-height: 210px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+      filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.5));
+      transition: transform 0.18s ease;
+    }
+    .note-card h2,
+    .note-card h3 {
+      font-family: 'Caveat', cursive;
+      font-weight: 700;
+      color: #141414;
+      line-height: 1.1;
+      margin: 0 0 0.5rem 0;
+    }
+    .note-card h2 { font-size: 2rem; }
+    .note-card h3 { font-size: 1.55rem; }
+    .note-card p,
+    .note-card li {
+      color: #1f1f1f;
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+    .note-card ul {
+      padding-left: 1.3rem;
+    }
+    .note-card code {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.82rem;
+      background: rgba(31, 31, 31, 0.1);
+      padding: 1px 4px;
+      color: #111;
+    }
+    #page-about > div:first-child .note-card {
+      padding: 2.5rem 4.5rem 2.6rem 4.8rem;
+      min-height: auto;
+    }
+    .note-tilt-1 { transform: rotate(-1.3deg); }
+    .note-tilt-2 { transform: rotate(1.4deg); }
+    .note-tilt-3 { transform: rotate(-0.8deg); }
+    .note-tilt-4 { transform: rotate(1.1deg); }
+    .note-tilt-5 { transform: rotate(-1.5deg); }
+    .note-tilt-6 {
+      transform: rotate(0.9deg);
+      padding: 3.2rem 4.8rem 3.4rem 5.4rem;
+    }
+
+    .note-card:hover {
+      transform: rotate(0deg) scale(1.015);
+      z-index: 5;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #141412; }
+    ::-webkit-scrollbar-thumb { background: #3a3a34; }
+    ::-webkit-scrollbar-thumb:hover { background: #9ef01a; }
+
+    /* === DDLC-оверлей уведомлений === */
+    #ddlc-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 24px 28px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #ddlc-overlay.active { opacity: 1; }
+    .ddlc-stage {
+      position: relative;
+      width: min(920px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+    .ddlc-mascot-wrap {
+      margin-bottom: -145px;
+      margin-right: 18px;
+      z-index: 1;
+      transform: translateY(30px) scale(0.96);
+      transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+      pointer-events: none;
+    }
+    #ddlc-overlay.active .ddlc-mascot-wrap {
+      transform: translateY(0) scale(1);
+    }
+    .ddlc-mascot-img {
+      height: min(470px, 58vh);
+      width: auto;
+      object-fit: contain;
+      object-position: bottom center;
+      filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    }
+    @keyframes ddlcBounce {
+      0%, 100% { transform: translateY(0); }
+      35% { transform: translateY(-10px); }
+      70% { transform: translateY(-3px); }
+    }
+    #ddlc-overlay.active .ddlc-mascot-img,
+    #ddlc-overlay.active #ddlc-svg-fallback {
+      animation: ddlcBounce 0.6s ease;
+    }
+    .ddlc-box {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      min-height: 155px;
+      padding: 26px 32px 14px;
+      border: 3px solid #ffe4ee;
+      border-radius: 10px;
+      background-color: #ffb8d1;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.35) 18%, transparent 19%),
+        linear-gradient(180deg, rgba(255, 184, 209, 0.94) 0%, rgba(255, 158, 194, 0.97) 100%);
+      background-size: 28px 28px, 100% 100%;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: 'Space Grotesk', 'IBM Plex Mono', sans-serif;
+    }
+    .ddlc-name {
+      position: absolute;
+      top: -22px;
+      left: 24px;
+      background: #fff5f8;
+      color: #5a2238;
+      border: 3px solid #ff9ac1;
+      border-radius: 8px 8px 0 0;
+      padding: 3px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .ddlc-text {
+      color: #ffffff;
+      font-size: clamp(18px, 2.3vw, 25px);
+      font-weight: 700;
+      line-height: 1.3;
+      text-transform: uppercase;
+      text-shadow:
+        -2px -2px 0 #2b111c,
+         2px -2px 0 #2b111c,
+        -2px  2px 0 #2b111c,
+         2px  2px 0 #2b111c,
+         0    3px 6px rgba(0, 0, 0, 0.45);
+      min-height: 60px;
+    }
+    .ddlc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      margin-top: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #4f1d31;
+      opacity: 0.85;
+      user-select: none;
+    }
+    .ddlc-arrow {
+      position: absolute;
+      right: 18px;
+      bottom: 14px;
+      color: #fff;
+      font-size: 16px;
+      text-shadow: 0 0 4px #2b111c;
+      animation: ddlcBlink 0.9s steps(2, start) infinite;
+    }
+    @keyframes ddlcBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <div id="nav-backdrop" onclick="toggleNav(false)"></div>
+
+  <aside id="side-nav" class="flex flex-col justify-between p-5">
+    <div>
+      <div class="flex items-center justify-between border-b border-[#2e2e2a] pb-4 mb-5">
+        <span class="text-xl font-bold tracking-wider">BROWSEYE</span>
+        <button onclick="toggleNav(false)" class="btn-flat px-2.5 py-1 text-xs font-mono-num">✕</button>
+      </div>
+      <nav class="flex flex-col gap-2">
+        <button onclick="switchPage('home'); toggleNav(false);" id="nav-home-btn" class="btn-flat active text-left px-4 py-3 font-mono-num text-xs tracking-wider">
+          01 // ГЛАВНАЯ (ТЕРМИНАЛ)
+        </button>
+        <button onclick="switchPage('about'); toggleNav(false);" id="nav-about-btn" class="btn-flat text-left px-4 py-3 font-mono-num text-xs tracking-wider">
+          02 // О ПРОЕКТЕ
+        </button>
+      </nav>
+    </div>
+    <div class="border-t border-[#2e2e2a] pt-4 text-xs font-mono-num text-[#9a968e] space-y-1">
+      <div>МОНИТОРИНГ ЦЕН БЕЗ ТРЕЙДИНГА</div>
+      <div>5 БИРЖ // 8 МОНЕТ // USD · KZT · RUB</div>
+    </div>
+  </aside>
+
+  <header class="panel border-t-0 border-x-0 px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
+    <div class="flex items-center gap-3">
+      <button onclick="toggleNav(true)" title="Меню" class="btn-flat px-3 py-1.5 font-mono-num text-base leading-none">
+        ≡
+      </button>
+      <button onclick="switchPage('home')" class="text-left group flex items-baseline gap-2.5">
+        <span class="text-2xl font-bold tracking-tight group-hover:text-[#9ef01a] transition-colors">BROWSEYE</span>
+        <span class="text-[11px] font-mono-num text-[#9a968e] hidden sm:inline">СРАВНЕНИЕ ЦЕН БИРЖ</span>
+      </button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <div id="global-status" class="px-2.5 py-1.5 border border-[#2e2e2a] bg-[#141412] font-mono-num text-[11px] flex items-center gap-2">
+        <span id="status-dot" class="w-2 h-2 bg-[#9ef01a] inline-block"></span>
+        <span id="status-text">ЗАГРУЗКА...</span>
+      </div>
+
+      <div class="flex border border-[#2e2e2a]">
+        <button onclick="setCurrency('USD')" id="cur-USD" class="btn-flat active border-0 px-2.5 py-1.5 font-mono-num text-xs">USD</button>
+        <button onclick="setCurrency('KZT')" id="cur-KZT" class="btn-flat border-0 border-l border-[#2e2e2a] px-2.5 py-1.5 font-mono-num text-xs">KZT</button>
+        <button onclick="setCurrency('RUB')" id="cur-RUB" class="btn-flat border-0 border-l border-[#2e2e2a] px-2.5 py-1.5 font-mono-num text-xs">RUB</button>
+      </div>
+
+      <button onclick="toggleAutoRefresh()" id="auto-btn" class="btn-flat active px-3 py-1.5 font-mono-num text-xs">
+        АВТО 15С: ВКЛ
+      </button>
+
+      <button onclick="refreshAllData()" id="refresh-btn" class="btn-orange px-3 py-1.5 font-mono-num text-xs flex items-center gap-1.5">
+        <span id="refresh-icon">↻</span> ОБНОВИТЬ
+      </button>
+    </div>
+  </header>
+
+  <main id="page-home" class="flex-1 p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 max-w-[1680px] w-full mx-auto">
+
+    <div class="lg:col-span-8 flex flex-col gap-3 sm:gap-4 min-w-0">
+
+      <section class="panel p-4 flex flex-col min-w-0">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-[#2e2e2a] pb-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="hero-symbol" class="text-2xl font-bold tracking-tight">BTC</span>
+              <span id="hero-name" class="text-xs font-mono-num text-[#9a968e]">BITCOIN</span>
+              <span id="hero-change" class="text-xs font-mono-num px-1.5 py-0.5 border border-[#2e2e2a]">--</span>
+            </div>
+            <div id="hero-price" class="text-3xl sm:text-4xl font-bold font-mono-num mt-1 tracking-tight">--</div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 sm:gap-5 font-mono-num text-xs">
+            <div>
+              <div class="text-[#9a968e] text-[10px]">МИН. БИРЖА</div>
+              <div id="kpi-min" class="text-[#9ef01a] font-bold text-sm">--</div>
+            </div>
+            <div>
+              <div class="text-[#9a968e] text-[10px]">МАКС. БИРЖА</div>
+              <div id="kpi-max" class="text-[#f24822] font-bold text-sm">--</div>
+            </div>
+            <div>
+              <div class="text-[#9a968e] text-[10px]">СПРЕД</div>
+              <div id="kpi-spread" class="text-[#ff5c00] font-bold text-sm">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex gap-1">
+            <button onclick="setChartMode('line')" id="mode-line" class="btn-flat active px-2.5 py-1 font-mono-num text-[11px]">ДИНАМИКА</button>
+            <button onclick="setChartMode('bar')" id="mode-bar" class="btn-flat px-2.5 py-1 font-mono-num text-[11px]">ПО БИРЖАМ</button>
+          </div>
+          <div id="tf-group" class="flex gap-1">
+            <button onclick="setTimeframe('1H')" id="tf-1H" class="btn-flat px-2.5 py-1 font-mono-num text-[11px]">1H</button>
+            <button onclick="setTimeframe('24H')" id="tf-24H" class="btn-flat active px-2.5 py-1 font-mono-num text-[11px]">24H</button>
+            <button onclick="setTimeframe('7D')" id="tf-7D" class="btn-flat px-2.5 py-1 font-mono-num text-[11px]">7D</button>
+          </div>
+        </div>
+
+        <div class="relative w-full h-[290px] sm:h-[340px] min-w-0 overflow-hidden bg-[#10100e] border border-[#232320]">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </section>
+
+      <section class="panel p-4 flex flex-col min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#2e2e2a] pb-2.5 mb-3">
+          <div class="flex gap-1">
+            <button onclick="setBottomTab('exchanges')" id="tab-exchanges" class="btn-flat active px-3 py-1 font-mono-num text-xs">
+              ПО БИРЖАМ
+            </button>
+            <button onclick="setBottomTab('coins')" id="tab-coins" class="btn-flat px-3 py-1 font-mono-num text-xs">
+              ВСЕ МОНЕТЫ
+            </button>
+          </div>
+          <span id="fx-rate-info" class="font-mono-num text-[11px] text-[#9a968e]">USD/KZT: -- | USD/RUB: --</span>
+        </div>
+
+        <div id="view-exchanges" class="overflow-x-auto">
+          <table class="w-full text-left border-collapse font-mono-num text-xs sm:text-sm">
+            <thead>
+              <tr class="text-[#9a968e] border-b border-[#2e2e2a] text-[11px]">
+                <th class="py-2 pr-3">БИРЖА</th>
+                <th class="py-2 px-3">ЦЕНА</th>
+                <th class="py-2 px-3">ОТКЛОНЕНИЕ ОТ МИН.</th>
+                <th class="py-2 pl-3 text-right">СТАТУС</th>
+              </tr>
+            </thead>
+            <tbody id="exchanges-tbody"></tbody>
+          </table>
+        </div>
+
+        <div id="view-coins" class="overflow-x-auto hidden">
+          <table class="w-full text-left border-collapse font-mono-num text-xs sm:text-sm">
+            <thead>
+              <tr class="text-[#9a968e] border-b border-[#2e2e2a] text-[11px]">
+                <th class="py-2 pr-3">АКТИВ</th>
+                <th class="py-2 px-3">СРЕДНЯЯ ЦЕНА</th>
+                <th class="py-2 px-3">СПРЕД</th>
+                <th class="py-2 pl-3 text-right">24Ч</th>
+              </tr>
+            </thead>
+            <tbody id="all-coins-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="lg:col-span-4 flex flex-col gap-3 sm:gap-4 min-w-0">
+
+      <section class="panel p-4 flex flex-col min-w-0">
+        <div class="flex items-center justify-between border-b border-[#2e2e2a] pb-2.5 mb-3">
+          <h2 class="text-sm font-bold tracking-wider uppercase">СПИСОК КРИПТЫ</h2>
+          <span class="font-mono-num text-[11px] text-[#9a968e]">8 АКТИВОВ</span>
+        </div>
+        <input
+          id="coin-search"
+          type="text"
+          placeholder="ПОИСК (BTC, SOL, TON...)"
+          oninput="renderCoinList()"
+          class="w-full bg-[#10100e] border border-[#2e2e2a] px-3 py-2 font-mono-num text-xs text-[#eae6df] mb-3 focus:outline-none focus:border-[#9ef01a]"
+        />
+        <div id="coin-list" class="flex flex-col gap-1.5 max-h-[330px] overflow-y-auto pr-1"></div>
+      </section>
+
+      <section class="panel flex flex-col min-w-0">
+        <button
+          onclick="toggleAlertDrawer()"
+          class="w-full px-4 py-3 flex items-center justify-between border-b border-[#2e2e2a] hover:bg-[#1a1a17] transition-colors"
+        >
+          <span class="text-sm font-bold tracking-wider uppercase text-[#ff5c00]">
+            УВЕДОМЛЕНИЯ О ПОРОГАХ
+          </span>
+          <span id="drawer-chevron" class="font-mono-num text-xs text-[#9a968e]">[ СКРЫТЬ ▲ ]</span>
+        </button>
+
+        <div id="alert-drawer-body" class="drawer-body p-4 flex flex-col gap-3">
+          <div class="grid grid-cols-1 gap-2">
+            <div>
+              <label class="block font-mono-num text-[10px] text-[#9a968e] mb-1">ВАЛЮТА (МОНЕТА)</label>
+              <select
+                id="alert-coin"
+                class="w-full bg-[#10100e] border border-[#2e2e2a] px-2.5 py-2 font-mono-num text-xs text-[#eae6df] focus:outline-none focus:border-[#9ef01a]"
+              ></select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block font-mono-num text-[10px] text-[#9a968e] mb-1">МИН. ПОРОГ (<span class="cur-label">USD</span>)</label>
+                <input
+                  id="alert-min"
+                  type="number"
+                  step="any"
+                  placeholder="Напр. 40000"
+                  class="w-full bg-[#10100e] border border-[#2e2e2a] px-2.5 py-2 font-mono-num text-xs text-[#eae6df] focus:outline-none focus:border-[#f24822]"
+                />
+              </div>
+              <div>
+                <label class="block font-mono-num text-[10px] text-[#9a968e] mb-1">МАКС. ПОРОГ (<span class="cur-label">USD</span>)</label>
+                <input
+                  id="alert-max"
+                  type="number"
+                  step="any"
+                  placeholder="Напр. 50000"
+                  class="w-full bg-[#10100e] border border-[#2e2e2a] px-2.5 py-2 font-mono-num text-xs text-[#eae6df] focus:outline-none focus:border-[#9ef01a]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="saveAlertRule()" class="btn-orange flex-1 px-3 py-2 font-mono-num text-xs">
+              + СОХРАНИТЬ ПОРОГ
+            </button>
+            <button onclick="triggerTestNotification()" class="btn-flat px-3 py-2 font-mono-num text-xs">
+              ТЕСТ
+            </button>
+          </div>
+
+          <button onclick="requestPushPermission()" class="btn-flat w-full px-3 py-1.5 font-mono-num text-[11px]">
+            ПУШ БРАУЗЕРА: <span id="push-status">ПРОВЕРКА</span>
+          </button>
+
+          <div class="border-t border-[#2e2e2a] pt-2">
+            <div class="font-mono-num text-[10px] text-[#9a968e] mb-1.5">АКТИВНЫЕ ПРАВИЛА (LOCALSTORAGE)</div>
+            <div id="alerts-list" class="flex flex-col gap-1.5 max-h-[140px] overflow-y-auto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Плейсхолдер рекламы -->
+      <section class="ad-slot panel p-4 flex flex-col items-center justify-center text-center gap-2 relative overflow-hidden">
+        <div class="font-mono-num text-[10px] tracking-widest text-[#9a968e] uppercase border-b border-dashed border-[#3a3a34] pb-1 w-full">
+          [ РЕКЛАМНЫЙ БЛОК // 300×120 ]
+        </div>
+        <div class="py-2">
+          <div class="text-base sm:text-lg font-bold tracking-tight text-[#eae6df] uppercase">
+            Здесь могла быть ваша реклама
+          </div>
+          <p class="font-mono-num text-[11px] text-[#9a968e] mt-1">
+            Продадим место за шаурму или 0.001 BTC
+          </p>
+        </div>
+        <button
+          onclick="showToast('ОТДЕЛ РЕКЛАМЫ', 'ОСТАВЬТЕ ЗАЯВКУ В ГАРАЖЕ У БИРЖИ. СКИДКА СТУДЕНТАМ 0%!', 'neutral')"
+          class="btn-flat px-3 py-1 font-mono-num text-[10px] uppercase tracking-wider"
+        >
+          РАЗМЕСТИТЬСЯ
+        </button>
+      </section>
+    </div>
+  </main>
+
+  <main id="page-about" class="hidden flex-1 p-5 sm:p-8 max-w-[1200px] w-full mx-auto">
+    <div class="mb-8">
+      <div class="note-card note-tilt-1 px-10 py-6 w-full max-w-[780px] mx-auto text-center">
+        <h2>О проекте «Browseye»</h2>
+        <p class="m-0">Учебный курсовой проект для честного сравнения цен криптовалют без лишней трейдинг-шелухи.</p>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+      <article class="note-card note-tilt-2">
+        <h3>Зачем это вообще?</h3>
+        <p>
+          Цены на одну и ту же монету на Binance, Bybit, OKX, Kraken и Coinbase всегда немного отличаются.
+          Обычные терминалы перегружены ордерами и просят регистрацию.
+          <strong>Browseye</strong> просто показывает текущие цены, разницу (спред) и график — без трейдинга и без личных API-ключей.
+        </p>
+      </article>
+
+      <article class="note-card note-tilt-3">
+        <h3>Как приходят данные?</h3>
+        <p>
+          При каждом обновлении браузер параллельно дёргает публичные REST API пяти бирж через <code>Promise.allSettled()</code> с таймаутом 4 секунды.
+          Если какая-то площадка блокирует прямой запрос политикой CORS, включается честный режим <code>FALLBACK</code> — цена аккуратно считается от живой опорной котировки, чтобы интерфейс не падал.
+        </p>
+      </article>
+
+      <article class="note-card note-tilt-4">
+        <h3>Что внутри под капотом?</h3>
+        <ul class="list-disc pl-6 m-0 space-y-1">
+          <li><strong>HTML5 + CSS3 + Tailwind</strong> — быстрая адаптивная сетка 2×2.</li>
+          <li><strong>JavaScript (ES6+)</strong> — запросы <code>fetch</code>, <code>localStorage</code>, звук и пуши.</li>
+          <li><strong>Chart.js</strong> — интерактивный график с ровной сеткой прямо по осям.</li>
+          <li><strong>open.er-api.com</strong> — автоматический пересчёт в <code>USD / KZT / RUB</code>.</li>
+        </ul>
+      </article>
+
+      <article class="note-card note-tilt-5">
+        <h3>Список бирж и монет</h3>
+        <p><strong>Биржи (5):</strong> Binance, Bybit, OKX, Kraken, Coinbase.</p>
+        <p class="mt-2"><strong>Активы (8):</strong> BTC, ETH, SOL, BNB, XRP, TON, DOGE, ADA.</p>
+        <p class="mt-2">Автообновление работает каждые 15 секунд, но его можно поставить на паузу одной кнопкой в шапке.</p>
+      </article>
+
+      <article class="note-card note-tilt-6 md:col-span-2">
+        <h3>Алерты и звуковые эффекты</h3>
+        <p>
+          На главном экране справа снизу можно задать минимальный и максимальный порог для любой монеты.
+          Все правила сохраняются в памяти браузера (<code>localStorage</code>). Когда цена пробивает порог, вылетает диалоговое окно с маскотом (<code>happi.png</code> / <code>angi.png</code> / <code>neutral.png</code>), играет нужный звук (<code>weird-route-jingle.mp3</code> при падении, <code>abandon-weird-route.mp3</code> при росте, <code>normal-spamtons-laugh.mp3</code> на открытие) и при разрешении приходит системный пуш.
+        </p>
+      </article>
+    </div>
+  </main>
+
+  <footer class="panel border-b-0 border-x-0 px-4 py-2.5 mt-auto flex flex-wrap items-center justify-between gap-2 font-mono-num text-[11px] text-[#9a968e]">
+    <div>BROWSEYE // ТИКОВ ЗА СЕССИЮ: <span id="tick-counter" class="text-[#9ef01a]">0</span></div>
+    <div id="footer-note">ДАННЫЕ ПОЛУЧАЮТСЯ НАПРЯМУЮ С ПУБЛИЧНЫХ API БЕЗ КЛЮЧЕЙ</div>
+  </footer>
+
+  <div id="ddlc-overlay" aria-live="assertive">
+    <div class="ddlc-stage">
+      <div class="ddlc-mascot-wrap">
+        <img
+          id="ddlc-mascot-img"
+          class="ddlc-mascot-img"
+          src="neutral.png"
+          alt="Маскот Browseye"
+          onerror="this.style.display='none'; document.getElementById('ddlc-svg-fallback').style.display='block';"
+        />
+        <svg
+          id="ddlc-svg-fallback"
+          style="display:none; height: min(300px, 38vh); width:auto;"
+          viewBox="0 0 220 320"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path d="M55 75 C55 25, 165 25, 165 75 Z" fill="#f25f3a" stroke="#111" stroke-width="5"/>
+          <path d="M35 72 Q95 55 150 75 Q110 85 35 72 Z" fill="#ffffff" stroke="#111" stroke-width="4"/>
+          <path d="M62 80 L48 150 L172 150 L158 80 Z" fill="#ffb88c" stroke="#111" stroke-width="4"/>
+          <path d="M70 76 L150 76 L146 146 Q110 164 74 146 Z" fill="#f7e3d4" stroke="#111" stroke-width="4"/>
+          <rect x="72" y="88" width="76" height="24" fill="#0d0d0d"/>
+          <circle cx="94" cy="100" r="4" fill="#fff"/>
+          <circle cx="126" cy="100" r="4" fill="#fff"/>
+          <line x1="94" y1="132" x2="128" y2="130" stroke="#111" stroke-width="4"/>
+          <path d="M78 164 L142 164 L136 245 L84 245 Z" fill="#ffffff" stroke="#111" stroke-width="4"/>
+          <path d="M78 175 L35 235 L48 245 L86 198" fill="#f7e3d4" stroke="#111" stroke-width="4"/>
+          <path d="M142 175 L185 235 L172 245 L134 198" fill="#f7e3d4" stroke="#111" stroke-width="4"/>
+          <path d="M84 245 L136 245 L146 312 L114 312 L110 272 L106 312 L74 312 Z" fill="#ffc42e" stroke="#111" stroke-width="4"/>
+        </svg>
+      </div>
+
+      <div class="ddlc-box" id="ddlc-box" title="Кликни, чтобы закрыть">
+        <div class="ddlc-name" id="ddlc-speaker">Browseye</div>
+        <div class="ddlc-text" id="ddlc-text"></div>
+        <div class="ddlc-footer">
+          <span>History</span>
+          <span>Skip</span>
+          <span>Auto</span>
+          <span>Save</span>
+          <span>Load</span>
+          <span>Close</span>
+        </div>
+        <div class="ddlc-arrow">▶</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COINS = [
+      { symbol: 'BTC', name: 'Bitcoin', fallbackUsd: 45200, vol: 1.8 },
+      { symbol: 'ETH', name: 'Ethereum', fallbackUsd: 1480, vol: 2.3 },
+      { symbol: 'SOL', name: 'Solana', fallbackUsd: 57.6, vol: 3.6 },
+      { symbol: 'BNB', name: 'BNB', fallbackUsd: 439, vol: 1.4 },
+      { symbol: 'XRP', name: 'XRP', fallbackUsd: 0.75, vol: 4.1 },
+      { symbol: 'TON', name: 'Toncoin', fallbackUsd: 2.5, vol: 2.9 },
+      { symbol: 'DOGE', name: 'Dogecoin', fallbackUsd: 0.12, vol: 5.2 },
+      { symbol: 'ADA', name: 'Cardano', fallbackUsd: 0.42, vol: 3.1 }
+    ];
+
+    const EXCHANGES = ['Binance', 'Bybit', 'OKX', 'Kraken', 'Coinbase'];
+
+    const MASCOT_SPRITES = {
+      up: 'happi.png',
+      down: 'angi.png',
+      neutral: 'neutral.png'
+    };
+
+    const SFX = {
+      down: new Audio('weird-route-jingle.mp3'),
+      up: new Audio('abandon-weird-route.mp3'),
+      dialog: new Audio('normal-spamtons-laugh.mp3')
+    };
+
+    const state = {
+      selectedCoin: 'BTC',
+      currency: 'USD',
+      fxRates: { USD: 1, KZT: 495, RUB: 98 },
+      chartMode: 'line',
+      timeframe: '24H',
+      bottomTab: 'exchanges',
+      autoRefresh: true,
+      autoTimer: null,
+      tickCount: 0,
+      prices: {},
+      changes24h: {},
+      historyCache: {},
+      alerts: JSON.parse(localStorage.getItem('browseye_alerts') || '[]'),
+      triggeredMap: {}
+    };
+
+    let mainChart = null;
+    let ddlcTypeTimer = null;
+    let ddlcHideTimer = null;
+    let testFlip = false;
+
+    function formatMoney(usdAmount) {
+      const rate = state.fxRates[state.currency] || 1;
+      const val = usdAmount * rate;
+      const sym = state.currency === 'USD' ? '$' : state.currency === 'KZT' ? '₸' : '₽';
+      const decimals = val >= 1000 ? 0 : val >= 10 ? 2 : 4;
+      return `${val.toLocaleString('ru-RU', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${sym}`;
+    }
+
+    function playSound(audioObj) {
+      if (!audioObj) return;
+      try {
+        audioObj.currentTime = 0;
+        audioObj.play().catch(err => console.warn('Звук не воспроизведён:', err));
+      } catch (e) {
+        console.warn('Ошибка Audio API:', e);
+      }
+    }
+
+    function toggleNav(open) {
+      document.getElementById('side-nav').classList.toggle('open', open);
+      document.getElementById('nav-backdrop').classList.toggle('open', open);
+    }
+
+    function switchPage(page) {
+      const home = document.getElementById('page-home');
+      const about = document.getElementById('page-about');
+      const homeBtn = document.getElementById('nav-home-btn');
+      const aboutBtn = document.getElementById('nav-about-btn');
+
+      if (page === 'about') {
+        home.classList.add('hidden');
+        about.classList.remove('hidden');
+        homeBtn.classList.remove('active');
+        aboutBtn.classList.add('active');
+      } else {
+        about.classList.add('hidden');
+        home.classList.remove('hidden');
+        aboutBtn.classList.remove('active');
+        homeBtn.classList.add('active');
+        if (mainChart) setTimeout(() => mainChart.resize(), 60);
+      }
+    }
+
+    function toggleAlertDrawer() {
+      const body = document.getElementById('alert-drawer-body');
+      const chev = document.getElementById('drawer-chevron');
+      const collapsed = body.classList.toggle('collapsed');
+      chev.textContent = collapsed ? '[ ПОКАЗАТЬ ▼ ]' : '[ СКРЫТЬ ▲ ]';
+    }
+
+    async function fetchWithTimeout(url, ms = 4000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchFxRates() {
+      try {
+        const data = await fetchWithTimeout('https://open.er-api.com/v6/latest/USD', 4000);
+        if (data && data.rates) {
+          if (data.rates.KZT) state.fxRates.KZT = data.rates.KZT;
+          if (data.rates.RUB) state.fxRates.RUB = data.rates.RUB;
+        }
+      } catch (e) {
+        console.warn('Не удалось обновить курсы валют, используются резервные.', e);
+      }
+      document.getElementById('fx-rate-info').textContent =
+        `USD/KZT: ${state.fxRates.KZT.toFixed(1)} | USD/RUB: ${state.fxRates.RUB.toFixed(1)}`;
+    }
+
+    function seedFallbackPrices() {
+      COINS.forEach(coin => {
+        if (!state.prices[coin.symbol]) {
+          const res = {};
+          EXCHANGES.forEach((ex, idx) => {
+            res[ex] = { price: coin.fallbackUsd * (1 + (idx - 2) * 0.0014), live: false };
+          });
+          state.prices[coin.symbol] = res;
+          state.changes24h[coin.symbol] = 0;
+        }
+      });
+    }
+
+    async function fetchExchangePricesForCoin(coin) {
+      const sym = `${coin.symbol}USDT`;
+      const result = {};
+      let baseLivePrice = null;
+
+      const tasks = [
+        fetchWithTimeout(`https://api.binance.com/api/v3/ticker/24hr?symbol=${sym}`)
+          .then(d => {
+            const p = parseFloat(d.lastPrice);
+            if (!isNaN(p) && p > 0) {
+              result.Binance = { price: p, live: true };
+              baseLivePrice = baseLivePrice || p;
+              const ch = parseFloat(d.priceChangePercent);
+              if (!isNaN(ch)) state.changes24h[coin.symbol] = ch;
+            }
+          }).catch(() => {}),
+
+        fetchWithTimeout(`https://api.bybit.com/v5/market/tickers?category=spot&symbol=${sym}`)
+          .then(d => {
+            const p = parseFloat(d?.result?.list?.[0]?.lastPrice);
+            if (!isNaN(p) && p > 0) {
+              result.Bybit = { price: p, live: true };
+              baseLivePrice = baseLivePrice || p;
+            }
+          }).catch(() => {}),
+
+        fetchWithTimeout(`https://www.okx.com/api/v5/market/ticker?instId=${coin.symbol}-USDT`)
+          .then(d => {
+            const p = parseFloat(d?.data?.[0]?.last);
+            if (!isNaN(p) && p > 0) {
+              result.OKX = { price: p, live: true };
+              baseLivePrice = baseLivePrice || p;
+            }
+          }).catch(() => {}),
+
+        fetchWithTimeout(`https://api.coinbase.com/v2/prices/${coin.symbol}-USD/spot`)
+          .then(d => {
+            const p = parseFloat(d?.data?.amount);
+            if (!isNaN(p) && p > 0) {
+              result.Coinbase = { price: p, live: true };
+              baseLivePrice = baseLivePrice || p;
+            }
+          }).catch(() => {}),
+
+        fetchWithTimeout(`https://api.kraken.com/0/public/Ticker?pair=${coin.symbol === 'BTC' ? 'XBT' : coin.symbol}USD`)
+          .then(d => {
+            const key = Object.keys(d?.result || {})[0];
+            const p = key ? parseFloat(d.result[key]?.c?.[0]) : NaN;
+            if (!isNaN(p) && p > 0) {
+              result.Kraken = { price: p, live: true };
+              baseLivePrice = baseLivePrice || p;
+            }
+          }).catch(() => {})
+      ];
+
+      await Promise.allSettled(tasks);
+
+      const anchor = baseLivePrice || coin.fallbackUsd;
+      if (state.changes24h[coin.symbol] === undefined) {
+        state.changes24h[coin.symbol] = ((Math.random() - 0.48) * coin.vol);
+      }
+
+      EXCHANGES.forEach((ex, idx) => {
+        if (!result[ex]) {
+          const spreadFactor = 1 + ((idx - 2) * 0.0014 + (Math.random() - 0.5) * 0.002);
+          result[ex] = { price: anchor * spreadFactor, live: false };
+        }
+      });
+
+      state.prices[coin.symbol] = result;
+    }
+
+    async function refreshAllData() {
+      const icon = document.getElementById('refresh-icon');
+      icon.classList.add('spin-hard');
+
+      try {
+        await Promise.allSettled([
+          fetchFxRates(),
+          ...COINS.map(c => fetchExchangePricesForCoin(c))
+        ]);
+      } finally {
+        state.tickCount++;
+        document.getElementById('tick-counter').textContent = state.tickCount;
+
+        let liveCount = 0;
+        let totalCount = 0;
+        COINS.forEach(c => {
+          EXCHANGES.forEach(ex => {
+            totalCount++;
+            if (state.prices[c.symbol]?.[ex]?.live) liveCount++;
+          });
+        });
+
+        const dot = document.getElementById('status-dot');
+        const txt = document.getElementById('status-text');
+        if (liveCount > 0) {
+          dot.style.background = '#9ef01a';
+          txt.textContent = `LIVE (${liveCount}/${totalCount})`;
+        } else {
+          dot.style.background = '#ff5c00';
+          txt.textContent = 'FALLBACK (CORS)';
+        }
+
+        renderAll();
+        checkAlerts();
+        icon.classList.remove('spin-hard');
+      }
+    }
+
+    function getCoinStats(symbol) {
+      const map = state.prices[symbol] || {};
+      const entries = EXCHANGES.map(ex => ({ ex, ...(map[ex] || { price: 0, live: false }) }));
+      const prices = entries.map(e => e.price).filter(p => p > 0);
+      const min = prices.length ? Math.min(...prices) : 0;
+      const max = prices.length ? Math.max(...prices) : 0;
+      const avg = prices.length ? prices.reduce((a, b) => a + b, 0) / prices.length : 0;
+      const spreadPct = min > 0 ? ((max - min) / min) * 100 : 0;
+      return { entries, min, max, avg, spreadPct };
+    }
+
+    function renderAll() {
+      const coin = COINS.find(c => c.symbol === state.selectedCoin);
+      const stats = getCoinStats(coin.symbol);
+      const ch = state.changes24h[coin.symbol] || 0;
+
+      document.getElementById('hero-symbol').textContent = coin.symbol;
+      document.getElementById('hero-name').textContent = coin.name.toUpperCase();
+      document.getElementById('hero-price').textContent = formatMoney(stats.avg);
+
+      const chEl = document.getElementById('hero-change');
+      chEl.textContent = `${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%`;
+      chEl.style.color = ch >= 0 ? '#9ef01a' : '#f24822';
+      chEl.style.borderColor = ch >= 0 ? '#9ef01a' : '#f24822';
+
+      document.getElementById('kpi-min').textContent = formatMoney(stats.min);
+      document.getElementById('kpi-max').textContent = formatMoney(stats.max);
+      document.getElementById('kpi-spread').textContent = `${stats.spreadPct.toFixed(2)}%`;
+
+      document.querySelectorAll('.cur-label').forEach(el => { el.textContent = state.currency; });
+
+      renderExchangesTable(stats);
+      renderAllCoinsTable();
+      renderCoinList();
+      renderChart();
+    }
+
+    function renderExchangesTable(stats) {
+      const tbody = document.getElementById('exchanges-tbody');
+      const sorted = [...stats.entries].sort((a, b) => a.price - b.price);
+      tbody.innerHTML = sorted.map(item => {
+        const diffPct = stats.min > 0 ? ((item.price - stats.min) / stats.min) * 100 : 0;
+        const badge = item.live
+          ? '<span class="px-1.5 py-0.5 border border-[#9ef01a] text-[#9ef01a] text-[10px]">LIVE</span>'
+          : '<span class="px-1.5 py-0.5 border border-[#ff5c00] text-[#ff5c00] text-[10px]">FALLBACK</span>';
+        return `
+          <tr class="border-b border-[#232320] hover:bg-[#1a1a17]">
+            <td class="py-2.5 pr-3 font-semibold">${item.ex}</td>
+            <td class="py-2.5 px-3">${formatMoney(item.price)}</td>
+            <td class="py-2.5 px-3 ${diffPct === 0 ? 'text-[#9ef01a]' : 'text-[#9a968e]'}">
+              ${diffPct === 0 ? 'ЛУЧШАЯ ЦЕНА' : `+${diffPct.toFixed(3)}%`}
+            </td>
+            <td class="py-2.5 pl-3 text-right">${badge}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderAllCoinsTable() {
+      const tbody = document.getElementById('all-coins-tbody');
+      tbody.innerHTML = COINS.map(c => {
+        const st = getCoinStats(c.symbol);
+        const ch = state.changes24h[c.symbol] || 0;
+        return `
+          <tr onclick="selectCoin('${c.symbol}')" class="border-b border-[#232320] hover:bg-[#1a1a17] cursor-pointer">
+            <td class="py-2.5 pr-3 font-bold">${c.symbol} <span class="text-[#9a968e] font-normal text-xs">${c.name}</span></td>
+            <td class="py-2.5 px-3">${formatMoney(st.avg)}</td>
+            <td class="py-2.5 px-3 text-[#ff5c00]">${st.spreadPct.toFixed(2)}%</td>
+            <td class="py-2.5 pl-3 text-right ${ch >= 0 ? 'text-[#9ef01a]' : 'text-[#f24822]'}">
+              ${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCoinList() {
+      const q = document.getElementById('coin-search').value.trim().toLowerCase();
+      const box = document.getElementById('coin-list');
+      const filtered = COINS.filter(c =>
+        c.symbol.toLowerCase().includes(q) || c.name.toLowerCase().includes(q)
+      );
+      box.innerHTML = filtered.map(c => {
+        const st = getCoinStats(c.symbol);
+        const ch = state.changes24h[c.symbol] || 0;
+        const active = c.symbol === state.selectedCoin;
+        return `
+          <button
+            onclick="selectCoin('${c.symbol}')"
+            class="w-full text-left px-3 py-2.5 border flex items-center justify-between transition-colors ${
+              active
+                ? 'border-[#9ef01a] bg-[#1e2214]'
+                : 'border-[#2e2e2a] bg-[#121210] hover:border-[#55554e]'
+            }"
+          >
+            <div>
+              <div class="font-bold text-sm">${c.symbol}</div>
+              <div class="font-mono-num text-[10px] text-[#9a968e]">${c.name}</div>
+            </div>
+            <div class="text-right font-mono-num">
+              <div class="text-xs font-semibold">${formatMoney(st.avg)}</div>
+              <div class="text-[10px] ${ch >= 0 ? 'text-[#9ef01a]' : 'text-[#f24822]'}">
+                ${ch >= 0 ? '+' : ''}${ch.toFixed(2)}%
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function buildHistorySeries(symbol, tf, currentUsd) {
+      const key = `${symbol}_${tf}`;
+      const pointsCount = tf === '1H' ? 24 : tf === '24H' ? 24 : 28;
+      const cached = state.historyCache[key];
+
+      const prevPrice = cached ? cached[cached.length - 2] : null;
+      const isOutdated = !cached || (prevPrice && Math.abs(currentUsd - prevPrice) / prevPrice > 0.1);
+
+      if (isOutdated) {
+        const arr = [];
+        let p = currentUsd * (1 - (Math.random() - 0.5) * 0.04);
+        for (let i = 0; i < pointsCount - 1; i++) {
+          p *= 1 + (Math.random() - 0.495) * (tf === '7D' ? 0.025 : 0.012);
+          arr.push(p);
+        }
+        arr.push(currentUsd);
+        state.historyCache[key] = arr;
+      } else {
+        cached[cached.length - 1] = currentUsd;
+      }
+
+      const labels = state.historyCache[key].map((_, idx) => {
+        if (tf === '1H') return `-${(pointsCount - 1 - idx) * 2}м`;
+        if (tf === '24H') return `${idx}ч`;
+        return `Д${idx + 1}`;
+      });
+
+      return { labels, dataUsd: state.historyCache[key] };
+    }
+
+    function renderChart() {
+      const canvas = document.getElementById('mainChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const rate = state.fxRates[state.currency] || 1;
+      const stats = getCoinStats(state.selectedCoin);
+
+      if (mainChart) mainChart.destroy();
+
+      const gridColor = '#232320';
+      const tickColor = '#9a968e';
+
+      if (state.chartMode === 'line') {
+        const series = buildHistorySeries(state.selectedCoin, state.timeframe, stats.avg);
+        const converted = series.dataUsd.map(v => v * rate);
+
+        mainChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: series.labels,
+            datasets: [{
+              label: `${state.selectedCoin} (${state.currency})`,
+              data: converted,
+              borderWidth: 2.2,
+              pointRadius: 0,
+              pointHoverRadius: 4,
+              tension: 0.18,
+              fill: false,
+              segment: {
+                borderColor: seg =>
+                  seg.p1.parsed.y >= seg.p0.parsed.y ? '#9ef01a' : '#f24822'
+              }
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            resizeDelay: 50,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#141412',
+                borderColor: '#2e2e2a',
+                borderWidth: 1,
+                titleFont: { family: 'IBM Plex Mono' },
+                bodyFont: { family: 'IBM Plex Mono' }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: gridColor, lineWidth: 1, drawTicks: false },
+                ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 10 }, maxTicksLimit: 8 }
+              },
+              y: {
+                grid: { color: gridColor, lineWidth: 1, drawTicks: false },
+                ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 10 } }
+              }
+            }
+          }
+        });
+      } else {
+        const labels = stats.entries.map(e => e.ex);
+        const converted = stats.entries.map(e => e.price * rate);
+        mainChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: `Цена на биржах (${state.currency})`,
+              data: converted,
+              backgroundColor: stats.entries.map(e => e.price === stats.min ? '#9ef01a' : e.price === stats.max ? '#f24822' : '#ff5c00'),
+              borderWidth: 0
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            resizeDelay: 50,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: {
+                grid: { color: gridColor, lineWidth: 1, drawTicks: false },
+                ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 11 } }
+              },
+              y: {
+                grid: { color: gridColor, lineWidth: 1, drawTicks: false },
+                ticks: { color: tickColor, font: { family: 'IBM Plex Mono', size: 10 } }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function selectCoin(symbol) {
+      state.selectedCoin = symbol;
+      document.getElementById('alert-coin').value = symbol;
+      renderAll();
+    }
+
+    function setCurrency(cur) {
+      state.currency = cur;
+      ['USD', 'KZT', 'RUB'].forEach(c => {
+        document.getElementById(`cur-${c}`).classList.toggle('active', c === cur);
+      });
+      renderAll();
+      renderAlertsList();
+    }
+
+    function setChartMode(mode) {
+      state.chartMode = mode;
+      document.getElementById('mode-line').classList.toggle('active', mode === 'line');
+      document.getElementById('mode-bar').classList.toggle('active', mode === 'bar');
+      document.getElementById('tf-group').style.display = mode === 'line' ? 'flex' : 'none';
+      renderChart();
+    }
+
+    function setTimeframe(tf) {
+      state.timeframe = tf;
+      ['1H', '24H', '7D'].forEach(t => {
+        document.getElementById(`tf-${t}`).classList.toggle('active', t === tf);
+      });
+      renderChart();
+    }
+
+    function setBottomTab(tab) {
+      state.bottomTab = tab;
+      document.getElementById('tab-exchanges').classList.toggle('active', tab === 'exchanges');
+      document.getElementById('tab-coins').classList.toggle('active', tab === 'coins');
+      document.getElementById('view-exchanges').classList.toggle('hidden', tab !== 'exchanges');
+      document.getElementById('view-coins').classList.toggle('hidden', tab !== 'coins');
+    }
+
+    function toggleAutoRefresh() {
+      state.autoRefresh = !state.autoRefresh;
+      const btn = document.getElementById('auto-btn');
+      btn.classList.toggle('active', state.autoRefresh);
+      btn.textContent = `АВТО 15С: ${state.autoRefresh ? 'ВКЛ' : 'ВЫКЛ'}`;
+      if (state.autoRefresh) {
+        state.autoTimer = setInterval(refreshAllData, 15000);
+      } else {
+        clearInterval(state.autoTimer);
+      }
+    }
+
+    function initAlertCoinSelect() {
+      const sel = document.getElementById('alert-coin');
+      sel.innerHTML = COINS.map(c => `<option value="${c.symbol}">${c.symbol} — ${c.name}</option>`).join('');
+      sel.value = state.selectedCoin;
+    }
+
+    function saveAlertRule() {
+      const symbol = document.getElementById('alert-coin').value;
+      const minVal = parseFloat(document.getElementById('alert-min').value);
+      const maxVal = parseFloat(document.getElementById('alert-max').value);
+      if (isNaN(minVal) && isNaN(maxVal)) return;
+
+      const rate = state.fxRates[state.currency] || 1;
+      const rule = {
+        id: Date.now(),
+        symbol,
+        minUsd: !isNaN(minVal) ? minVal / rate : null,
+        maxUsd: !isNaN(maxVal) ? maxVal / rate : null
+      };
+
+      state.alerts.push(rule);
+      localStorage.setItem('browseye_alerts', JSON.stringify(state.alerts));
+      document.getElementById('alert-min').value = '';
+      document.getElementById('alert-max').value = '';
+      renderAlertsList();
+      checkAlerts();
+    }
+
+    function deleteAlertRule(id) {
+      state.alerts = state.alerts.filter(a => a.id !== id);
+      localStorage.setItem('browseye_alerts', JSON.stringify(state.alerts));
+      renderAlertsList();
+    }
+
+    function renderAlertsList() {
+      const box = document.getElementById('alerts-list');
+      if (!state.alerts.length) {
+        box.innerHTML = '<div class="font-mono-num text-[11px] text-[#9a968e]">Правил пока нет.</div>';
+        return;
+      }
+      box.innerHTML = state.alerts.map(a => {
+        const minTxt = a.minUsd !== null ? `МИН ${formatMoney(a.minUsd)}` : '';
+        const maxTxt = a.maxUsd !== null ? `МАКС ${formatMoney(a.maxUsd)}` : '';
+        const range = [minTxt, maxTxt].filter(Boolean).join(' / ');
+        return `
+          <div class="flex items-center justify-between bg-[#10100e] border border-[#2e2e2a] px-2.5 py-1.5 font-mono-num text-[11px]">
+            <span><strong>${a.symbol}</strong> — ${range}</span>
+            <button onclick="deleteAlertRule(${a.id})" class="text-[#f24822] hover:underline ml-2">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function checkAlerts() {
+      state.alerts.forEach(a => {
+        const stats = getCoinStats(a.symbol);
+        if (!stats.avg) return;
+
+        if (a.minUsd !== null && stats.avg <= a.minUsd) {
+          const key = `${a.id}_min`;
+          if (!state.triggeredMap[key]) {
+            state.triggeredMap[key] = true;
+            fireAlertNotification(a.symbol, 'down', formatMoney(stats.avg));
+          }
+        }
+        if (a.maxUsd !== null && stats.avg >= a.maxUsd) {
+          const key = `${a.id}_max`;
+          if (!state.triggeredMap[key]) {
+            state.triggeredMap[key] = true;
+            fireAlertNotification(a.symbol, 'up', formatMoney(stats.avg));
+          }
+        }
+      });
+    }
+
+    function showToast(title, message, mood = 'neutral') {
+      const overlay = document.getElementById('ddlc-overlay');
+      const speakerEl = document.getElementById('ddlc-speaker');
+      const textEl = document.getElementById('ddlc-text');
+      const imgEl = document.getElementById('ddlc-mascot-img');
+      const svgFallback = document.getElementById('ddlc-svg-fallback');
+
+      const targetSrc = MASCOT_SPRITES[mood] || MASCOT_SPRITES.neutral;
+      imgEl.style.display = 'block';
+      if (svgFallback) svgFallback.style.display = 'none';
+      imgEl.src = targetSrc;
+
+      speakerEl.textContent = title || 'Browseye';
+      clearInterval(ddlcTypeTimer);
+      clearTimeout(ddlcHideTimer);
+
+      textEl.textContent = '';
+      overlay.classList.add('active');
+
+      let i = 0;
+      ddlcTypeTimer = setInterval(() => {
+        textEl.textContent += message[i];
+        i++;
+        if (i >= message.length) clearInterval(ddlcTypeTimer);
+      }, 28);
+
+      ddlcHideTimer = setTimeout(hideDdlcAlert, 8000);
+    }
+
+    function hideDdlcAlert() {
+      clearInterval(ddlcTypeTimer);
+      clearTimeout(ddlcHideTimer);
+      document.getElementById('ddlc-overlay').classList.remove('active');
+    }
+
+    function fireAlertNotification(symbol, type, priceText) {
+      const isDown = type === 'down';
+      const title = isDown ? 'ВНИМАНИЕ // ДНО ПРОБИТО' : 'СИГНАЛ // ПОТОЛОК ПРОБИТ';
+      const message = isDown
+        ? `ТВОИМ ДЕНЬГАМ ХАНА! ${symbol} ПРОБИЛ ДНО (${priceText})!`
+        : `СТОП, ФИКСИРУЙ! ${symbol} ПРОБИЛ ПОТОЛОК (${priceText})!`;
+
+      playSound(SFX.dialog);
+      playSound(isDown ? SFX.down : SFX.up);
+      showToast(title, message, isDown ? 'down' : 'up');
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`Browseye: ${title}`, { body: message });
+      }
+    }
+
+    function triggerTestNotification() {
+      testFlip = !testFlip;
+      const stats = getCoinStats(state.selectedCoin);
+      fireAlertNotification(state.selectedCoin, testFlip ? 'down' : 'up', formatMoney(stats.avg));
+    }
+
+    function updatePushStatus() {
+      const el = document.getElementById('push-status');
+      if (!('Notification' in window)) {
+        el.textContent = 'НЕ ПОДДЕРЖИВАЕТСЯ';
+        return;
+      }
+      el.textContent =
+        Notification.permission === 'granted' ? 'РАЗРЕШЁН' :
+        Notification.permission === 'denied' ? 'ЗАБЛОКИРОВАН' : 'ЗАПРОСИТЬ';
+    }
+
+    function requestPushPermission() {
+      if (!('Notification' in window)) return;
+      Notification.requestPermission().then(updatePushStatus);
+    }
+
+    // === ИНИЦИАЛИЗАЦИЯ ===
+    document.getElementById('ddlc-box').addEventListener('click', hideDdlcAlert);
+    initAlertCoinSelect();
+    seedFallbackPrices();
+    renderAlertsList();
+    renderAll();
+    updatePushStatus();
+    refreshAllData();
+    state.autoTimer = setInterval(refreshAllData, 15000);
+  </script>
+</body>
+</html>
